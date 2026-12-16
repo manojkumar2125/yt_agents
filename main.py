@@ -145,7 +145,7 @@ def main():
         return
 
     # 5. Human gate, then Publisher
-    if not args.yes and input("Publish this video? [y/N] ").strip().lower() != "y":
+    if not args.yes and not (out["video"] and rv["approved"]):
         log("main", "not published")
         return
     env_footer = os.getenv("DESCRIPTION_FOOTER", "").replace("\\n", "\n").strip()

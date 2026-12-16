@@ -5,7 +5,7 @@ WORDS_PER_MINUTE = 150
 
 
 def write_script(topic: dict, minutes: int = 4, fmt: str = "long", feedback=None, previous=None, brief: str = "", cta: str = ""):
-    """Return {title, description, tags, thumbnail_text, scenes:[{narration, visual_query}]}."""
+    """Return {title, description, tags, thumbnail_text, scenes:[{narration, visual_query, more_queries}]}."""
     words = minutes * WORDS_PER_MINUTE if fmt == "long" else 130
     system = (
         "You are a scriptwriter for a faceless YouTube explainer channel. You write clear, accurate, "
@@ -20,7 +20,8 @@ Target narration length: about {words} words total.
 Structure: a strong hook in the first 2 sentences, a clear explanation in logical steps, and a short ending
 that wraps up with a takeaway. Narration must be plain spoken text (no stage directions, no emoji).
 Each scene is 1 to 3 sentences. For each scene give a short stock-footage search query (2-4 concrete,
-filmable words, e.g. "city traffic aerial", not abstract ideas).
+filmable words, e.g. "city traffic aerial", not abstract ideas), plus 2 more_queries for DIFFERENT shots of the
+same moment (another angle, a close-up, a related action) so the picture changes every few seconds.
 """
     if brief:
         prompt += f"\nMarketing brief (follow it):\n{brief}\n"
@@ -45,7 +46,7 @@ Return JSON:
  "description": str (2-3 short paragraphs, no fake claims),
  "tags": [str, ...] (8-12),
  "thumbnail_text": str (max 4 words),
- "scenes": [{"narration": str, "visual_query": str}]}"""
+ "scenes": [{"narration": str, "visual_query": str, "more_queries": [str, str]}]}"""
     script = ask_json(system, prompt, max_tokens=6000)
     for key in ("title", "description", "tags", "scenes"):
         if key not in script:

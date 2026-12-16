@@ -23,9 +23,9 @@ delivers the single most interesting point of this video. Use only facts from th
 Structure: the first sentence is a hook that makes people stay (no greeting, no intro); then the point as simple steps
 or one vivid example; the last sentence invites viewers to watch the full video on the channel.
 Use 6 to 9 scenes of one or two short sentences each, and give each scene a stock footage query of 2-4 concrete,
-filmable words. Never use double quote characters inside text values.
+filmable words, plus 2 more_queries for different shots of the same moment. Never use double quote characters inside text values.
 Return JSON: {{"title": str (under 60 characters), "description": str (two lines, then 'Full video: {{LONG_URL}}', then hashtags including #Shorts),
-"tags": [str], "thumbnail_text": str, "scenes": [{{"narration": str, "visual_query": str}}]}}"""
+"tags": [str], "thumbnail_text": str, "scenes": [{{"narration": str, "visual_query": str, "more_queries": [str, str]}}]}}"""
     system = "You write punchy, honest short-form video scripts."
     short = None
     for attempt in range(3):

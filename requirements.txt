@@ -1,7 +1,7 @@
 anthropic
 requests
 python-dotenv
-edge-tts
+edge-tts>=7.0
 moviepy>=2.1
 pillow
 numpy
