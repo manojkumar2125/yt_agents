@@ -163,6 +163,8 @@ def main():
         log("publisher", "uploading the Short...")
         short_url = publisher.publish(short_out["video"], None, short_script, args.privacy, args.publish_at)
         log("publisher", f"Short done: {short_url}")
+        publisher.append_description(url, f"Watch the 60-second version: {short_url}")
+        log("publisher", "linked the Short in the video's description")
 
 
 if __name__ == "__main__":
