@@ -1,0 +1,17 @@
+{
+  "niche": "AI tools and productivity",
+  "audience": "students and early-career professionals who want to save time with free and cheap AI tools",
+  "pillars": [
+    "Beginner explainers: what an AI tool or idea is, in plain words",
+    "Practical workflows: step-by-step ways to save an hour a day",
+    "Honest tool tests: what a tool does well, what it does badly, and who it is for"
+  ],
+  "video_rotation": ["attract", "trust", "convert"],
+  "newsletter_name": "",
+  "newsletter_url": "",
+  "product_name": "",
+  "product_url": "",
+  "affiliate_links": [
+    {"name": "", "url": ""}
+  ]
+}
