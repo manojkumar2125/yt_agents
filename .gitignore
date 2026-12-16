@@ -1,9 +1,11 @@
 .env
 .env.*
 !.env.example
+client_secret*.json
+token*.json
+output/*
+!output/history.json
+logs/
 __pycache__/
 *.pyc
 .DS_Store
-output/
-token*.json
-client_secret*.json

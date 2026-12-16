@@ -10,6 +10,7 @@ load_dotenv(override=True)  # the .env file wins over anything already set in yo
 
 import os  # noqa: E402
 
+import distributor  # noqa: E402
 import editor  # noqa: E402
 import marketing  # noqa: E402
 import repurposer  # noqa: E402
@@ -17,6 +18,8 @@ import publisher  # noqa: E402
 import researcher  # noqa: E402
 import reviewer  # noqa: E402
 import scriptwriter  # noqa: E402
+import shorts  # noqa: E402
+import thumbnailer  # noqa: E402
 
 
 def log(agent: str, msg: str):
@@ -33,6 +36,7 @@ def main():
     ap.add_argument("--type", choices=["attract", "trust", "convert"], default=None, help="force a video type (default: rotate per marketing.json)")
     ap.add_argument("--mode", choices=["evergreen", "trending", "mixed"], default="evergreen", help="topic style")
     ap.add_argument("--format", choices=["long", "short"], default="long")
+    ap.add_argument("--with-short", action="store_true", help="also make a vertical Short/Reel from the best part")
     ap.add_argument("--minutes", type=int, default=4)
     ap.add_argument("--auto", action="store_true", help="auto-pick the top topic")
     ap.add_argument("--publish", action="store_true", help="upload to YouTube after you approve")
@@ -90,6 +94,11 @@ def main():
         repurposer.make_all(script, job)
     except Exception as e:  # never let this block the video
         log("repurposer", f"skipped: {e}")
+    log("distributor", "writing posts for every platform...")
+    try:
+        distributor.make(script, job)
+    except Exception as e:
+        log("distributor", f"skipped: {e}")
 
     # 3 + 4b. Editor <-> Reviewer loop
     for rnd in range(1, args.max_rounds + 1):
@@ -114,6 +123,22 @@ def main():
         if input("You watched it and want to publish it anyway? [y/N] ").strip().lower() != "y":
             return
 
+    if args.format == "long":  # Shorts don't use custom thumbnails
+        log("thumbnailer", "designing 3 thumbnails and picking the best...")
+        try:
+            out["thumbnail"] = str(thumbnailer.make(script, job, out["video"]))
+        except Exception as e:  # never block the video; keep the basic thumbnail
+            log("thumbnailer", f"skipped ({e}); using the basic thumbnail")
+
+    short = None
+    if args.with_short and args.format == "long":
+        log("shorts", "making a vertical Short from the best part (about 45 seconds)...")
+        try:
+            short = shorts.make(script, job)
+            log("shorts", f"Short ready: {short[1]['video']}")
+        except Exception as e:  # never block the main video
+            log("shorts", f"skipped: {e}")
+
     print(f"\nVideo: {out['video']}\nThumbnail: {out['thumbnail']}\nTitle: {script['title']}")
     if not args.publish:
         log("main", "done (run with --publish to upload)")
@@ -131,6 +156,13 @@ def main():
     url = publisher.publish(out["video"], out["thumbnail"], script, args.privacy, args.publish_at)
     log("publisher", f"done: {url}")
     repurposer.fill_video_url(job, url)
+
+    if short and (args.yes or input("Publish the Short too? [y/N] ").strip().lower() == "y"):
+        short_script, short_out = short
+        short_script["description"] = short_script["description"].replace("{LONG_URL}", url)
+        log("publisher", "uploading the Short...")
+        short_url = publisher.publish(short_out["video"], None, short_script, args.privacy, args.publish_at)
+        log("publisher", f"Short done: {short_url}")
 
 
 if __name__ == "__main__":

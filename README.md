@@ -52,3 +52,19 @@ Run it daily with cron (`crontab -e`), e.g. every day at 9:00:
 0 9 * * * /full/path/to/yt_agents/run_daily.sh
 ```
 Do the first YouTube login by hand once (`python main.py --publish`) so `token.json` exists before cron runs.
+
+## Cloud automation (GitHub Actions)
+`.github/workflows/daily.yml` runs the whole pipeline on a schedule in the cloud, so your computer can be off.
+
+1. Create a **private** GitHub repository and push this folder (`.gitignore` keeps keys and videos out).
+2. Run `python main.py --publish` once locally so `token.json` exists.
+3. Repo -> Settings -> Secrets and variables -> Actions -> add: `ANTHROPIC_API_KEY`, `PIXABAY_API_KEY`
+   (optional `PEXELS_API_KEY`, `YOUTUBE_API_KEY`), `CLIENT_SECRET_JSON` (paste the whole `client_secret.json`),
+   `TOKEN_JSON` (paste the whole `token.json`).
+4. Google Cloud -> OAuth consent screen -> set the publishing status to "In production". While it says
+   "Testing", Google expires the login after 7 days and uploads will start failing.
+5. Actions tab -> "Daily video" -> Run workflow, to test. Change the `cron` line to change the time.
+
+Videos upload as private. Review them in YouTube Studio and make them public yourself.
+Files from each run are kept for 14 days under the run's "Artifacts". If the online voice is blocked on the server,
+the job falls back to a robotic voice so it still finishes.

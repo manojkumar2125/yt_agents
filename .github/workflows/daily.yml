@@ -1,0 +1,67 @@
+name: Daily video
+
+on:
+  schedule:
+    - cron: "0 21 * * *"   # 21:00 UTC = 4 pm Toronto in winter (5 pm in summer). Edit as you like.
+  workflow_dispatch:        # lets you press "Run workflow" to test it
+
+permissions:
+  contents: write           # needed to save the list of topics already used
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install system tools
+        run: sudo apt-get update && sudo apt-get install -y espeak-ng fonts-dejavu-core
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Write YouTube credentials
+        env:
+          CLIENT_SECRET_JSON: ${{ secrets.CLIENT_SECRET_JSON }}
+          TOKEN_JSON: ${{ secrets.TOKEN_JSON }}
+        run: |
+          printf '%s' "$CLIENT_SECRET_JSON" > client_secret.json
+          printf '%s' "$TOKEN_JSON" > token.json
+
+      - name: Make and upload the video
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          TTS_VOICE: en-US-AriaNeural
+        run: python main.py --yes --publish --privacy private --with-short
+
+      - name: Save topic history
+        if: always()
+        run: |
+          git config user.name "video-bot"
+          git config user.email "video-bot@users.noreply.github.com"
+          git add output/history.json || true
+          git diff --cached --quiet || (git commit -m "Update topic history" && git push)
+
+      - name: Keep the files for 14 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos
+          path: |
+            output/*/final.mp4
+            output/*/short/final.mp4
+            output/*/thumbnail*.jpg
+            output/*/post_kit.md
+            output/*/blog.md
+            output/*/newsletter.txt
+            output/*/*.json
+          retention-days: 14

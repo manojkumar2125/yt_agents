@@ -36,6 +36,7 @@ def _size(fmt: str):
 
 # ---------- assets ----------
 FALLBACK_VOICES = ["en-US-AriaNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]
+_edge_ok = True  # set to False once the online voice has failed, so later scenes skip the retries
 
 
 def _tts(text: str, path: Path):
@@ -44,10 +45,11 @@ def _tts(text: str, path: Path):
     import subprocess
     import time
 
+    global _edge_ok
     voice = os.getenv("TTS_VOICE", "en-US-AndrewNeural")
     voices = [voice] + [v for v in FALLBACK_VOICES if v != voice]
     last = None
-    for attempt in range(3):
+    for attempt in range(3 if _edge_ok else 0):
         for v in voices:
             try:
                 asyncio.run(edge_tts.Communicate(text, v).save(str(path)))
@@ -58,13 +60,22 @@ def _tts(text: str, path: Path):
                 last = e
         print(f"  (voice service refused, retrying {attempt + 1}/3...)")
         time.sleep(3 * (attempt + 1))
+    _edge_ok = False  # stop retrying the online voice for the rest of this run
     if shutil.which("say"):  # macOS built-in voice, works offline
         import imageio_ffmpeg
 
-        print("  (online voice unavailable; using the Mac's built-in voice for this scene)")
+        print("  (online voice unavailable; using the Mac's built-in voice)")
         aiff = path.with_suffix(".aiff")
         subprocess.run(["say", "-o", str(aiff), text], check=True)
         subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(aiff), str(path)], check=True)
+        return
+    if shutil.which("espeak-ng"):  # Linux servers: robotic but always works
+        import imageio_ffmpeg
+
+        print("  (online voice unavailable; using espeak-ng)")
+        wav = path.with_suffix(".wav")
+        subprocess.run(["espeak-ng", "-v", "en-us", "-s", "155", "-w", str(wav), text], check=True)
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(wav), str(path)], check=True)
         return
     raise RuntimeError(f"Text-to-speech failed after retries: {last}")
 

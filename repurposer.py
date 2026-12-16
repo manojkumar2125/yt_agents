@@ -43,7 +43,7 @@ def make_all(script: dict, workdir: Path):
 
 def fill_video_url(workdir: Path, url: str):
     """After upload, replace the {VIDEO_URL} placeholder in the blog and newsletter files."""
-    for name in ("blog.md", "newsletter.txt"):
+    for name in ("blog.md", "newsletter.txt", "post_kit.md"):
         p = Path(workdir) / name
         if p.exists():
             p.write_text(p.read_text().replace("{VIDEO_URL}", url))

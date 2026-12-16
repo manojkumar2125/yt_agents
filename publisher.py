@@ -53,7 +53,8 @@ def publish(video_path: str, thumbnail_path: str, script: dict, privacy: str = "
             print(f"  upload {int(progress.progress() * 100)}%")
     video_id = response["id"]
     try:
-        yt.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(thumbnail_path)).execute()
+        if thumbnail_path:  # Shorts don't need a custom thumbnail
+            yt.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(thumbnail_path)).execute()
     except Exception as e:  # thumbnails need a verified channel
         print(f"  (thumbnail not set: {e})")
     return f"https://youtu.be/{video_id}"
