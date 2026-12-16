@@ -22,8 +22,10 @@ def _get_client():
     return _client
 
 
-def ask(system: str, prompt: str, max_tokens: int = 4000, images=None) -> str:
-    """Send one prompt (optionally with image file paths) and return the text reply."""
+def ask(system: str, prompt: str, max_tokens: int = 4000, images=None, light: bool = False) -> str:
+    """Send one prompt (optionally with image file paths) and return the text reply.
+    light=True uses the cheaper model (CLAUDE_MODEL_LIGHT, default Haiku 5.5) for simple jobs."""
+    model = os.getenv("CLAUDE_MODEL_LIGHT", "claude-haiku-5-5") if light else os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
     content = []
     for path in images or []:
         with open(path, "rb") as f:
@@ -31,7 +33,7 @@ def ask(system: str, prompt: str, max_tokens: int = 4000, images=None) -> str:
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}})
     content.append({"type": "text", "text": prompt})
     r = _get_client().messages.create(
-        model=os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5"),
+        model=model,
         max_tokens=max_tokens,
         system=system,
         messages=[{"role": "user", "content": content}],
@@ -40,8 +42,8 @@ def ask(system: str, prompt: str, max_tokens: int = 4000, images=None) -> str:
     return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
 
 
-def ask_json(system: str, prompt: str, max_tokens: int = 4000, images=None):
-    text = ask(system + "\nRespond with valid JSON only. No markdown fences, no commentary.", prompt, max_tokens, images)
+def ask_json(system: str, prompt: str, max_tokens: int = 4000, images=None, light: bool = False):
+    text = ask(system + "\nRespond with valid JSON only. No markdown fences, no commentary.", prompt, max_tokens, images, light)
     for attempt in range(3):
         match = re.search(r"\{.*\}|\[.*\]", text, re.S)
         if not match:
@@ -57,4 +59,6 @@ def ask_json(system: str, prompt: str, max_tokens: int = 4000, images=None):
                 f"This JSON is invalid ({e}). Typical causes: unescaped double quotes inside strings, "
                 f"missing commas, trailing text. Fix it:\n\n{match.group(0)}",
                 max_tokens,
+                None,
+                light,
             )

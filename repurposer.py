@@ -21,7 +21,7 @@ Script: {_narration(script)}
 Use an H1 title, a short intro, 3-5 H2 sections, and a closing paragraph. End with the line:
 Watch the full video: {{VIDEO_URL}}
 Output only the Markdown."""
-    return ask(SYSTEM, prompt, max_tokens=3000).strip()
+    return ask(SYSTEM, prompt, max_tokens=3000, light=True).strip()
 
 
 def make_newsletter(script: dict) -> str:
@@ -32,7 +32,7 @@ Script: {_narration(script)}
 Format: first line 'Subject: ...' (under 60 characters), a blank line, then the body in plain text with a
 friendly greeting, the 3 most interesting points, and a closing line pointing to the video: {{VIDEO_URL}}
 Output only the email."""
-    return ask(SYSTEM, prompt, max_tokens=1500).strip()
+    return ask(SYSTEM, prompt, max_tokens=1500, light=True).strip()
 
 
 def make_all(script: dict, workdir: Path):

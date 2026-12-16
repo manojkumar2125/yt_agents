@@ -215,6 +215,7 @@ def _pick(script: dict, paths) -> int:
 Pick the one that is most readable at this size, has the strongest contrast, and makes people curious
 without misleading them. Return JSON: {{"best": 0, 1 or 2 (position, starting at 0), "reason": str}}""",
             images=[str(sheet_path)],
+            light=True,
         )
         best = int(r.get("best", 0))
         if not 0 <= best < len(paths):

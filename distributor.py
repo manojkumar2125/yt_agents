@@ -43,7 +43,7 @@ payoff) and a short on-screen hook text (under 8 words). Scenes:
 
 Return JSON: {{"posts": {{"<platform>": {{"text": str, "hashtags": [str]}}}}, "clip": {{"scenes": [int], "hook_text": str}},
 "reddit_subreddits": [str]}} using exactly these platform keys: {', '.join(PLATFORMS)}."""
-    return ask_json("You are a social media editor who writes honest, platform-native posts.", prompt, max_tokens=4000)
+    return ask_json("You are a social media editor who writes honest, platform-native posts.", prompt, max_tokens=4000, light=True)
 
 
 def _fmt(platform: str, post: dict) -> str:

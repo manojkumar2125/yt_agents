@@ -13,6 +13,7 @@ def write_script(topic: dict, minutes: int = 4, fmt: str = "long", feedback=None
     )
     prompt = f"""Topic: {topic['title']}
 Angle: {topic.get('angle', '')}
+Title ideas to improve on (write the final title yourself): {topic.get('title_ideas', [])}
 Format: {'YouTube Short (vertical, under 60 seconds)' if fmt == 'short' else 'long-form explainer'}
 Target narration length: about {words} words total.
 

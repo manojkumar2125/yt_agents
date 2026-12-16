@@ -359,7 +359,7 @@ Reviewer notes about the rendered video:
 
 Rewrite 'visual_query' for scenes that the notes say look wrong, irrelevant or repetitive. Keep narration unchanged.
 Return JSON: {{"scenes": [ ...same list, same order, same keys... ]}}"""
-    new = ask_json(system, prompt, max_tokens=6000)["scenes"]
+    new = ask_json(system, prompt, max_tokens=6000, light=True)["scenes"]
     if len(new) == len(script["scenes"]):
         script = {**script, "scenes": new}
     return script
