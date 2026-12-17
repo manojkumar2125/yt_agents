@@ -1,6 +1,7 @@
 """Orchestrator: Researcher -> Scriptwriter <-> Reviewer -> Editor <-> Reviewer -> (you approve) -> Publisher."""
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -86,6 +87,8 @@ def main():
         log("reviewer", f"sent back to scriptwriter:\n{feedback}")
     else:
         log("main", "script still not approved after max rounds; stopping so you can review script.json")
+        if args.publish:
+            sys.exit(1)  # fail the job so it shows red instead of silently doing nothing
         return
 
     # Bonus: blog post + newsletter from the approved script
@@ -117,8 +120,11 @@ def main():
     else:
         log("main", f"video not approved after {args.max_rounds} rounds. Last reviewer notes:\n{notes}")
         log("main", f"Watch it: {out['video']}")
-        if args.yes or not args.publish:
-            log("main", "NOT publishing (re-run, or use --publish without --yes to approve it yourself)")
+        if args.yes:
+            log("main", "NOT published: the reviewer did not approve the video. Failing the job so this shows in red.")
+            sys.exit(1)
+        if not args.publish:
+            log("main", "NOT publishing (use --publish to upload after you approve)")
             return
         if input("You watched it and want to publish it anyway? [y/N] ").strip().lower() != "y":
             return
@@ -145,7 +151,7 @@ def main():
         return
 
     # 5. Human gate, then Publisher
-    if not args.yes and not (out["video"] and rv["approved"]):
+    if not args.yes and input("Publish this video? [y/N] ").strip().lower() != "y":
         log("main", "not published")
         return
     env_footer = os.getenv("DESCRIPTION_FOOTER", "").replace("\\n", "\n").strip()
@@ -163,8 +169,6 @@ def main():
         log("publisher", "uploading the Short...")
         short_url = publisher.publish(short_out["video"], None, short_script, args.privacy, args.publish_at)
         log("publisher", f"Short done: {short_url}")
-        publisher.append_description(url, f"Watch the 60-second version: {short_url}")
-        log("publisher", "linked the Short in the video's description")
 
 
 if __name__ == "__main__":
