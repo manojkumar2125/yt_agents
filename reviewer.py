@@ -29,11 +29,18 @@ Narration ({words} words, target about {target}):
 
 Check: (1) factual accuracy and anything that sounds invented, (2) strong hook, (3) clear logical flow,
 (4) length close to target, (5) title honest and not clickbait-misleading, (6) YouTube policy risks.
-Return JSON: {{"approved": bool, "issues": [str], "send_back_to": "scriptwriter" or null}}"""
-    result = ask_json(SYSTEM, prompt)
-    result.setdefault("issues", [])
-    result["send_back_to"] = None if result.get("approved") else "scriptwriter"
-    return result
+Major = a factual error, an invented claim, a policy violation, a misleading title, or a script that does not
+deliver its topic. Minor = style, wording, polish or suggestions. Only major problems block approval.
+Return JSON: {{"major_issues": [str], "minor_issues": [str]}}"""
+    result = ask_json(SYSTEM, prompt, light=False)
+    major = result.get("major_issues", [])
+    approved = not major
+    return {
+        "approved": approved,
+        "issues": major,
+        "minor": result.get("minor_issues", []),
+        "send_back_to": None if approved else "scriptwriter",
+    }
 
 
 def _technical_checks(video_path: str, fmt: str, minutes: int):
