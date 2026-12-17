@@ -20,6 +20,29 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Check secrets are set (names only, never values)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          CLIENT_SECRET_JSON: ${{ secrets.CLIENT_SECRET_JSON }}
+          TOKEN_JSON: ${{ secrets.TOKEN_JSON }}
+        run: |
+          missing=0
+          for name in ANTHROPIC_API_KEY PIXABAY_API_KEY CLIENT_SECRET_JSON TOKEN_JSON; do
+            eval "value=\${$name}"
+            if [ -z "$value" ]; then
+              echo "::error title=Missing secret::$name is not set. Add it in Settings > Secrets and variables > Actions, with this exact name."
+              missing=1
+            fi
+          done
+          case "$ANTHROPIC_API_KEY" in
+            sk-ant-*) ;;
+            *) echo "::error title=Bad Anthropic key::ANTHROPIC_API_KEY must start with sk-ant-. Delete the secret and paste the key again, with no quotes, spaces or line breaks."
+               missing=1 ;;
+          esac
+          if [ "$missing" = "1" ]; then exit 1; fi
+          echo "All required secrets are set."
+
       - name: Install system tools
         run: sudo apt-get update && sudo apt-get install -y espeak-ng fonts-dejavu-core
 
@@ -41,7 +64,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           TTS_VOICE: en-US-AriaNeural
-        run: python main.py --yes --publish --privacy public --with-short
+        run: python main.py --yes --publish --privacy private --with-short --max-rounds 8
 
       - name: Save topic history
         if: always()
