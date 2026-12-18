@@ -1,8 +1,9 @@
 name: Daily video
 
 on:
-  schedule:
-    - cron: "0 21 * * *"   # 21:00 UTC = 4 pm Toronto in winter (5 pm in summer). Edit as you like.
+  # Schedule paused to save API money. To turn it back on, remove the "#" from the next two lines.
+  # schedule:
+  #   - cron: "0 21 * * *"   # 21:00 UTC = 4 pm Toronto in winter (5 pm in summer). Edit as you like.
   workflow_dispatch:        # lets you press "Run workflow" to test it
 
 permissions:
