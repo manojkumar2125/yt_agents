@@ -13,6 +13,7 @@ import os  # noqa: E402
 
 import distributor  # noqa: E402
 import editor  # noqa: E402
+import llm  # noqa: E402
 import marketing  # noqa: E402
 import repurposer  # noqa: E402
 import publisher  # noqa: E402
@@ -171,5 +172,16 @@ def main():
         log("publisher", f"Short done: {short_url}")
 
 
+def _print_cost():
+    text = llm.report()
+    print("\n" + text)
+    summary = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a") as f:
+            f.write("\n```\n" + text + "\n```\n")
+
+
 if __name__ == "__main__":
+    import atexit
+    atexit.register(_print_cost)   # runs on every exit path, including failures
     main()

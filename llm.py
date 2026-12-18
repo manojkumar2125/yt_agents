@@ -3,10 +3,48 @@ import base64
 import json
 import os
 import re
+import sys
 
 import anthropic
 
 _client = None
+
+# --- cost tracking: every call is counted per agent (module that called ask) and per model ---
+# USD per million tokens (input, output). Haiku defaults to the Sonnet rate on purpose: the report
+# then never under-counts. Override with PRICE_<MODEL>=in,out e.g. PRICE_HAIKU=1,5. Billing page is the truth.
+PRICES = {"sonnet": (2.0, 10.0), "haiku": (2.0, 10.0)}
+USAGE = {}   # (agent, model) -> {"calls", "input", "output"}
+
+
+def _price(model):
+    kind = "haiku" if "haiku" in model else "sonnet"
+    env = os.getenv(f"PRICE_{kind.upper()}")
+    return tuple(float(x) for x in env.split(",")) if env else PRICES[kind]
+
+
+def _agent():
+    f = sys._getframe(1)
+    while f and f.f_globals.get("__name__") == __name__:
+        f = f.f_back
+    return (f.f_globals.get("__name__", "?") if f else "?")
+
+
+def spent():
+    total = 0.0
+    for (_, model), u in USAGE.items():
+        pin, pout = _price(model)
+        total += (u["input"] * pin + u["output"] * pout) / 1e6
+    return total
+
+
+def report():
+    """Plain-text cost summary for this run, by agent and model."""
+    rows, total = [], spent()
+    for (agent, model), u in sorted(USAGE.items()):
+        pin, pout = _price(model)
+        usd = (u["input"] * pin + u["output"] * pout) / 1e6
+        rows.append(f"  {agent:<14} {model:<18} {u['calls']:>3} calls  {u['input']:>8} in  {u['output']:>7} out  ${usd:.3f}")
+    return "API cost this run (estimate):\n" + ("\n".join(rows) or "  no calls") + f"\n  TOTAL ${total:.3f}"
 
 
 def _get_client():
@@ -32,12 +70,19 @@ def ask(system: str, prompt: str, max_tokens: int = 4000, images=None, light: bo
             data = base64.b64encode(f.read()).decode()
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}})
     content.append({"type": "text", "text": prompt})
+    cap = float(os.getenv("MAX_RUN_USD", "0") or 0)   # safety: stop spending once this run passes the cap
+    if cap and spent() >= cap:
+        raise RuntimeError(f"budget cap reached: estimated ${spent():.2f} >= MAX_RUN_USD ${cap:.2f}")
     r = _get_client().messages.create(
         model=model,
         max_tokens=max_tokens,
         system=system,
         messages=[{"role": "user", "content": content}],
     )
+    u = USAGE.setdefault((_agent(), model), {"calls": 0, "input": 0, "output": 0})
+    u["calls"] += 1
+    u["input"] += (r.usage.input_tokens or 0) + (getattr(r.usage, "cache_creation_input_tokens", 0) or 0)
+    u["output"] += r.usage.output_tokens or 0
     # The reply can start with a "thinking" block; keep only the text blocks.
     return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
 

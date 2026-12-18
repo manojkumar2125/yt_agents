@@ -65,6 +65,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           TTS_VOICE: en-US-AriaNeural
+          MAX_RUN_USD: "1.50"   # stop calling the API once the estimated cost of this run passes this
         run: python main.py --yes --publish --privacy private --with-short --max-rounds 3
 
       - name: Save topic history
