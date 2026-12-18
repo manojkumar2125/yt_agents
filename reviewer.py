@@ -86,7 +86,7 @@ distracting appears, and frames are not obviously repetitive. Technical issues a
 Major = footage unrelated to the topic, unreadable or cut-off captions, inappropriate content.
 Minor = style taste or mild repetition (a plain background is minor). Do not list a minor point as major.
 Return JSON: {{"major_issues": [str], "minor_issues": [str]}}"""
-    v = ask_json(SYSTEM, prompt, images=frames)
+    v = ask_json(SYSTEM, prompt, images=frames, light=True)  # Haiku: frame review is the costly call
     issues += v.get("major_issues", [])  # only technical and major problems block approval
     approved = not issues
     return {
