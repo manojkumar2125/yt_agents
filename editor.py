@@ -477,9 +477,9 @@ def build_scene(narration: str, audio_path: Path, bg_paths, W: int, H: int, char
     return CompositeVideoClip(layers, size=(W, H)).with_duration(dur).with_audio(audio)
 
 
-def _thumbnail(video_path: Path, text: str, out: Path):
+def _thumbnail(video_path: Path, text: str, out: Path, at: float = 1.0):
     clip = VideoFileClip(str(video_path))
-    frame = clip.get_frame(min(1.0, clip.duration / 2))
+    frame = clip.get_frame(min(at, clip.duration / 2))
     clip.close()
     im = Image.fromarray(frame).convert("RGB")
     s = max(1280 / im.width, 720 / im.height)
@@ -500,6 +500,77 @@ def _thumbnail(video_path: Path, text: str, out: Path):
     return out
 
 
+# ---------- your face: intro and outro ----------
+FACE_EXTS = (".mp4", ".mov", ".m4v")
+
+
+def _face_path(kind: str, fmt: str):
+    """face/intro.* and face/outro.* for long videos; Shorts only use face/intro_short.* / face/outro_short.*.
+    INTRO_VIDEO / OUTRO_VIDEO (long) and FACE_DIR override the defaults."""
+    folder = Path(os.getenv("FACE_DIR", "face"))
+    if fmt == "short":
+        names = [f"{kind}_short"]
+    else:
+        env = os.getenv(f"{kind.upper()}_VIDEO")
+        if env:
+            return Path(env) if Path(env).exists() else None
+        names = [kind]
+    for n in names:
+        for ext in FACE_EXTS:
+            if (folder / f"{n}{ext}").exists():
+                return folder / f"{n}{ext}"
+    return None
+
+
+def _blurred(c, W: int, H: int):
+    """The clip filling the frame, blurred and darkened: a backdrop for a clip of another shape."""
+    from PIL import ImageFilter
+
+    s = max(W / c.w, H / c.h)
+
+    def frame(get_frame, t):
+        im = Image.fromarray(get_frame(t))
+        cw, ch = W / s, H / s
+        box = ((im.width - cw) / 2, (im.height - ch) / 2, (im.width + cw) / 2, (im.height + ch) / 2)
+        small = im.resize((max(1, W // 8), max(1, H // 8)), Image.BILINEAR, box=box).filter(ImageFilter.GaussianBlur(4))
+        return (np.asarray(small.resize((W, H), Image.BILINEAR)) * 0.45).astype("uint8")
+
+    out = c.transform(frame, apply_to=[])
+    out.size = (W, H)
+    return out
+
+
+def _face(kind: str, fmt: str, W: int, H: int):
+    """Your recorded intro/outro, fitted to the video frame with its sound leveled to match the narration."""
+    path = _face_path(kind, fmt)
+    if not path:
+        return None
+    try:
+        c = VideoFileClip(str(path))
+        _open_clips.append(c)
+        if c.duration > 12:
+            print(f"  (note: your {kind} is {c.duration:.0f}s; 5-8 seconds keeps viewers watching)")
+        if abs(c.w / c.h - W / H) < 0.05:  # same shape: fill the frame
+            s = max(W / c.w, H / c.h)
+            v = c.resized((math.ceil(c.w * s), math.ceil(c.h * s))).cropped(width=W, height=H, x_center=c.w * s / 2, y_center=c.h * s / 2)
+        else:  # e.g. a vertical phone clip in a horizontal video: centered over a blurred copy of itself
+            s = min(W / c.w, H / c.h)
+            fg = c.resized((math.ceil(c.w * s), math.ceil(c.h * s))).with_position("center")
+            v = CompositeVideoClip([_blurred(c.without_audio(), W, H), fg.without_audio()], size=(W, H)).with_duration(c.duration)
+        if c.audio is not None:
+            from moviepy.audio.fx import AudioFadeIn, AudioFadeOut, MultiplyVolume
+
+            peak = c.audio.max_volume()
+            peak = float(peak.max() if hasattr(peak, "max") else peak)
+            gain = min(4.0, 0.55 / peak) if peak > 0.01 else 1.0
+            v = v.with_audio(c.audio.with_effects([MultiplyVolume(gain), AudioFadeIn(0.05), AudioFadeOut(0.15)]))
+        print(f"  (your {kind}: {path.name}, {c.duration:.1f}s)")
+        return v.with_duration(c.duration)
+    except Exception as e:
+        print(f"  ({kind} skipped, could not read {path.name}: {str(e)[:100]})")
+        return None
+
+
 # ---------- public API ----------
 def make_video(script: dict, workdir: Path, fmt: str = "long"):
     """Render the script to workdir/final.mp4 and workdir/thumbnail.jpg."""
@@ -511,6 +582,7 @@ def make_video(script: dict, workdir: Path, fmt: str = "long"):
     assets.mkdir(parents=True, exist_ok=True)
     char_dir = os.getenv("CHARACTER_DIR") or None
     clips, used = [], set()
+    intro_s = 0.0
     _open_clips.clear()
     try:
         for i, scene in enumerate(script["scenes"]):
@@ -523,12 +595,17 @@ def make_video(script: dict, workdir: Path, fmt: str = "long"):
             shots = _scene_shots(scene, dur, fmt, assets, i, used)
             clips.append(build_scene(scene["narration"], audio, shots, W, H, char_dir, words))
         final = concatenate_videoclips(clips, method="compose")
-        music = _music(final.duration)
+        music = _music(final.duration)  # music under the narrated part only, not over your own voice
         if music is not None:
             final = final.with_audio(CompositeAudioClip([final.audio, music]).with_duration(final.duration))
+        intro, outro = _face("intro", fmt, W, H), _face("outro", fmt, W, H)
+        intro_s = intro.duration if intro is not None else 0.0
+        if intro is not None or outro is not None:
+            final = concatenate_videoclips([x for x in (intro, final, outro) if x is not None], method="compose")
         out = workdir / "final.mp4"
         print("  encoding final video (a few minutes; progress bar below)...")
-        final.write_videofile(str(out), fps=FPS, codec="libx264", audio_codec="aac", preset="ultrafast", threads=4, logger="bar")
+        final.write_videofile(str(out), fps=FPS, codec="libx264", audio_codec="aac", preset="ultrafast", threads=4, logger="bar",
+                             temp_audiofile=str(workdir / "temp_audio.m4a"))  # per-run temp file: parallel runs can't clash
         duration = final.duration
     finally:
         for c in clips + _open_clips:
@@ -537,7 +614,7 @@ def make_video(script: dict, workdir: Path, fmt: str = "long"):
             except Exception:
                 pass
         _open_clips.clear()
-    thumb = _thumbnail(out, script.get("thumbnail_text", script["title"]), workdir / "thumbnail.jpg")
+    thumb = _thumbnail(out, script.get("thumbnail_text", script["title"]), workdir / "thumbnail.jpg", at=intro_s + 1.0)
     return {"video": str(out), "thumbnail": str(thumb), "duration": duration}
 
 
